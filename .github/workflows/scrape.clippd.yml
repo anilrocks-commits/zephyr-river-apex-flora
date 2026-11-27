@@ -40,6 +40,10 @@ jobs:
         run: node scripts/scrape-clippd.mjs --recent
         continue-on-error: true
 
+      - name: Promote queued colleges
+        run: node scripts/promote-pending.mjs
+        continue-on-error: true
+
       - name: Run Clippd rankings
         run: node scripts/scrape-rankings.mjs
         continue-on-error: true
@@ -53,7 +57,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add public/data/live-results.json public/data/commits.json public/data/rankings.json
+          git add public/data/live-results.json public/data/commits.json public/data/rankings.json public/data/extra-teams.json public/data/pending-colleges.json
 
           if git diff --staged --quiet; then
             echo "No changes to commit (feeds unchanged)"

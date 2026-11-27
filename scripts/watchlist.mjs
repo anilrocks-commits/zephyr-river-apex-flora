@@ -135,6 +135,38 @@ export function loadExtraTeams() {
   }
 }
 
-export function loadTeams() {
-  return mergeTeams(TEAMS, loadExtraTeams());
+export function loadPending() {
+  try {
+    const raw = JSON.parse(
+      readFileSync(join(__dirname, "../public/data/pending-colleges.json"), "utf8"),
+    );
+    const list = Array.isArray(raw) ? raw : raw.teams || [];
+    return list;
+  } catch {
+    return [];
+  }
 }
+
+export function loadTeams() {
+  return mergeTeams(mergeTeams(TEAMS, loadExtraTeams()), loadPending());
+}
+
+/** Split a pending queue into schools the live file already has, and the rest. */
+export function takeReadyPending(pending, liveTeams) {
+  const teams = liveTeams || {};
+  const ready = [];
+  const still = [];
+  for (const item of pending || []) {
+    if (!item?.clippdId || !item?.id) continue;
+    const live =
+      teams[item.id] ||
+      Object.values(teams).find((team) => String(team?.clippdId) === String(item.clippdId));
+    const hasCard =
+      live &&
+      ((live.tournaments && live.tournaments.length) || (live.schedule && live.schedule.length));
+    if (hasCard) ready.push({ pending: item, live });
+    else still.push(item);
+  }
+  return { ready, still };
+}
+

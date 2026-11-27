@@ -1,10 +1,28 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, Flag } from "lucide-react";
 import { ProgramNav } from "@/components/layout/ProgramNav";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { UserButton } from "@/lib/auth/gates";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useMyList } from "@/lib/my-list";
+
+function ListSync() {
+  const { user, isPending } = useCurrentUserState();
+  const reload = useMyList((s) => s.reload);
+  const userId = user?.id;
+  useEffect(() => {
+    if (isPending) return;
+    if (!userId) {
+      useMyList.setState({ programs: [], pending: [], ready: true, loading: false });
+      return;
+    }
+    void reload();
+  }, [isPending, userId, reload]);
+  return null;
+}
 
 export function AppShell({
   children,
@@ -17,6 +35,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-bg text-fg">
+      <ListSync />
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-bg/90 px-3 py-3 backdrop-blur-sm sm:px-5">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
@@ -26,7 +45,7 @@ export function AppShell({
           </SheetTrigger>
           <SheetContent>
             <div className="px-4 pb-2 pt-5 font-display text-lg font-medium">
-              Programs
+              Your list
             </div>
             <ScrollArea className="h-[calc(100%-4rem)]">
               <ProgramNav activeId={activeId} onNavigate={() => setOpen(false)} />
@@ -49,15 +68,13 @@ export function AppShell({
         </Link>
 
         <div className="ml-auto flex items-center gap-2">
-          <span className="hidden rounded-full border border-border px-2.5 py-1 text-[10px] uppercase tracking-[0.12em] text-muted sm:inline">
-            Updated Sep 14, 2026
-          </span>
           <Link
             to="/model"
             className="rounded-md px-3 py-2 text-xs text-muted hover:text-fg"
           >
             Model
           </Link>
+          <UserButton />
         </div>
       </header>
 
@@ -73,13 +90,9 @@ export function AppShell({
               </Link>
             </div>
             <ProgramNav activeId={activeId} />
-            <p className="px-5 pb-8 pt-2 text-[11px] leading-relaxed text-subtle">
-              Senior count is the theoretical ceiling. Actual 2027 opportunity is turnover plus
-              coach selection plus performance.
-            </p>
           </ScrollArea>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8">{children}</main>
       </div>
     </div>
   );

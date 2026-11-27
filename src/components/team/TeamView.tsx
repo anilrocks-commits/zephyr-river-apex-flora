@@ -32,8 +32,7 @@ import {
 import { isSeniorYear } from "@/lib/format";
 import { formatScraped } from "@/lib/live";
 import { SCRAPED_COMMITS } from "@/lib/commits";
-import { hydrateProgram } from "@/lib/watchlist";
-import { syncWatchlist } from "@/lib/pin-watchlist";
+import { useMyList } from "@/lib/my-list";
 import { useIntelStore } from "@/lib/store";
 import { teamRanking } from "@/lib/rankings";
 import { cn } from "@/lib/utils";
@@ -47,56 +46,35 @@ const tabs = [
 
 type TabId = (typeof tabs)[number]["id"];
 
-export function TeamView({ program: rawProgram }: { program: Program }) {
-  const customLive = useIntelStore((s) => s.customLive);
-  const program = hydrateProgram(rawProgram, customLive);
+export function TeamView({ program }: { program: Program }) {
   const [tab, setTab] = useState<TabId>("tournaments");
-  const [refreshing, setRefreshing] = useState(false);
   const forecast = openingForecast(program);
   const metrics = allMetrics(program);
   const starred = useIntelStore((s) => s.starred);
   const toggleStar = useIntelStore((s) => s.toggleStar);
-  const addCustomProgram = useIntelStore((s) => s.addCustomProgram);
-  const removeCustomProgram = useIntelStore((s) => s.removeCustomProgram);
+  const removeFromList = useMyList((s) => s.remove);
   const isStarred = starred.includes(program.id);
   const navigate = useNavigate();
-
-  async function refreshCustom() {
-    if (!program.clippd) return;
-    setRefreshing(true);
-    try {
-      const res = await fetch("/api/college", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input: program.clippd, takenIds: [program.id], refresh: true }),
-      });
-      const data = await res.json();
-      if (res.ok && data.program) {
-        addCustomProgram(
-          { ...data.program, id: program.id, custom: true },
-          { ...data.live, id: program.id },
-        );
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const meta = [program.div, program.conf, program.coach].filter(Boolean);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 pb-16">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span>{program.div}</span>
-            <span className="text-subtle">·</span>
-            <span>{program.conf}</span>
-            <span className="text-subtle">·</span>
-            <span>{program.coach}</span>
+            {meta.map((part, i) => (
+              <span key={part} className="contents">
+                {i > 0 ? <span className="text-subtle">·</span> : null}
+                <span>{part}</span>
+              </span>
+            ))}
           </div>
           <h1 className="mt-1 font-display text-3xl font-medium tracking-tight text-fg sm:text-4xl">
             {program.name}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted">{program.intel}</p>
+          {program.intel ? (
+            <p className="mt-2 max-w-2xl text-sm text-muted">{program.intel}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -122,26 +100,15 @@ export function TeamView({ program: rawProgram }: { program: Program }) {
               Roster <ExternalLink className="size-3.5" />
             </a>
           </Button>
-          {program.custom ? (
-            <>
-              <Button variant="secondary" size="sm" disabled={refreshing} onClick={() => void refreshCustom()}>
-                {refreshing ? "Refreshing…" : "Refresh scores"}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  syncWatchlist({
-                    remove: [{ id: program.id, clippdId: program.clippdTeamId }],
-                  });
-                  removeCustomProgram(program.id);
-                  void navigate({ to: "/" });
-                }}
-              >
-                Remove
-              </Button>
-            </>
-          ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              void removeFromList(program.id).then(() => navigate({ to: "/" }));
+            }}
+          >
+            Remove
+          </Button>
         </div>
       </header>
 

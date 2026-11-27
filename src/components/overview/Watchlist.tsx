@@ -2,30 +2,45 @@ import { Link } from "@tanstack/react-router";
 import { openingForecast, opportunityScore, allMetrics } from "@/lib/model";
 import { formatScraped } from "@/lib/live";
 import { useWatchlist } from "@/lib/watchlist";
-import { useIntelStore } from "@/lib/store";
+import { useMyList } from "@/lib/my-list";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Badge } from "@/components/ui/badge";
 import { AddCollege } from "@/components/overview/AddCollege";
+import { SignInCard } from "@/components/auth/SignInCard";
 
 export function Watchlist() {
-  const hiddenIds = useIntelStore((s) => s.hiddenIds);
-  const programs = useWatchlist().filter((p) => !hiddenIds.includes(p.id));
+  const { user, isPending } = useCurrentUserState();
+  const programs = useWatchlist();
+  const pending = useMyList((s) => s.pending);
+  const ready = useMyList((s) => s.ready);
   const ranked = [...programs].sort(
     (a, b) => opportunityScore(b) - opportunityScore(a),
   );
   const live = programs.filter((p) => p.events.some((e) => e.status === "live"));
   const scrapedAt = programs.find((p) => p.clippdScrapedAt)?.clippdScrapedAt;
 
+  if (isPending || (user && !ready)) {
+    return <p className="py-16 text-center text-sm text-muted">Loading your list…</p>;
+  }
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-5xl py-10">
+        <SignInCard />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 pb-16">
       <header>
         <p className="text-xs uppercase tracking-[0.16em] text-subtle">2027 class</p>
         <h1 className="mt-1 font-display text-4xl font-medium tracking-tight text-fg">
-          Watch list
+          Your watch list
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
-          Programs scored by likely 2027 openings — not by how many seniors are on the
-          roster. Open a school to read tournament scorecards, lineup moves, and 5th-year
-          probability. Add any Clippd team from the form below.
+          Scores are shared. If a school has already been scraped, adding it opens
+          the page immediately. A new Clippd link is queued and filled in within
+          24 hours.
         </p>
         {scrapedAt ? (
           <p className="mt-2 text-[11px] text-subtle">
@@ -35,6 +50,12 @@ export function Watchlist() {
       </header>
 
       <AddCollege />
+
+      {programs.length === 0 && pending.length === 0 ? (
+        <p className="text-sm text-muted">
+          Nothing here yet. Search for a college above, for example Kennesaw or UCSB.
+        </p>
+      ) : null}
 
       {live.length > 0 ? (
         <section>
@@ -64,6 +85,27 @@ export function Watchlist() {
         </section>
       ) : null}
 
+      {pending.length > 0 ? (
+        <section className="grid gap-3 sm:grid-cols-2">
+          {pending.map((item) => (
+            <div
+              key={item.programId}
+              className="rounded-xl bg-surface p-5 shadow-[var(--shadow-border)]"
+            >
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-xl font-medium text-fg">
+                  Clippd {item.clippdTeamId}
+                </h2>
+                <Badge variant="warn">Queued</Badge>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-muted">
+                Added to your list. Roster and scores will show within 24 hours.
+              </p>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
       <section className="grid gap-3 sm:grid-cols-2">
         {ranked.map((p) => {
           const f = openingForecast(p);
@@ -88,12 +130,15 @@ export function Watchlist() {
                   <div className="flex items-center gap-2">
                     <h2 className="font-display text-xl font-medium text-fg">{p.name}</h2>
                     <Badge variant={p.div === "D3" ? "default" : "accent"}>{p.div}</Badge>
-                    {p.custom ? <Badge variant="warn">Custom</Badge> : null}
                   </div>
                   <p className="mt-1 text-xs text-muted">
-                    {p.conf}
-                    <span className="mx-2 text-subtle">·</span>
-                    {p.coach}
+                    {p.conf || "College golf"}
+                    {p.coach ? (
+                      <>
+                        <span className="mx-2 text-subtle">·</span>
+                        {p.coach}
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <div className="text-right">
@@ -107,7 +152,7 @@ export function Watchlist() {
               </div>
 
               <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted">
-                {topInsight?.title ?? p.intel}
+                {topInsight?.title ?? (p.intel || "Scores on file from the shared scrape.")}
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-subtle">
