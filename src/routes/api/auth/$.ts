@@ -14,8 +14,11 @@ async function run(request: Request): Promise<Response> {
     if (res.status < 500) return res;
     const text = await res.clone().text();
     if (text.trim()) return res;
-    console.error("[auth] empty error", res.status, request.url);
-    return jsonError("Sign-in failed before a login page could open.");
+    const headers = Object.fromEntries(res.headers.entries());
+    console.error("[auth] empty error", res.status, request.url, headers);
+    return jsonError(
+      `Sign-in failed (${res.status}). ${JSON.stringify(headers).slice(0, 500)}`,
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Sign-in failed";
     console.error("[auth]", err);
