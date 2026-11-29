@@ -149,7 +149,8 @@ export async function signIn(
     errorCallbackURL,
   });
   if (error) throw new Error(error.message ?? "Sign-in failed");
-  if (data?.url) window.location.href = data.url;
+  if (!data?.url) throw new Error("Sign-in did not return a login page");
+  window.location.href = data.url;
 }
 
 /**
@@ -174,7 +175,7 @@ function openSignInPopup(providerId: string): Window | null {
  * for the user to dismiss the popup).
  */
 function waitForPopupToken(popup: Window): Promise<string | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const origin = window.location.origin;
     let settled = false;
     let closeTimer: number | undefined;
@@ -188,6 +189,12 @@ function waitForPopupToken(popup: Window): Promise<string | null> {
       if (event.origin !== origin) return;
       const data = event.data as PopupMessage | undefined;
       if (!data || data.source !== "grok-auth-popup") return;
+      if (data.error) {
+        settled = true;
+        cleanup();
+        reject(new Error(data.error));
+        return;
+      }
       settle(data.token ?? null);
     };
     // Fallback when the user dismisses the popup. Grace period lets the
