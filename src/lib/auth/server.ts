@@ -218,6 +218,11 @@ export const auth = betterAuth({
   // never merges them into one user — they stay separate identities.
   account: {
     encryptOAuthTokens: true,
+    // No Postgres on this deploy: keep the Google round-trip in a cookie so a
+    // fresh serverless instance can still finish sign-in.
+    ...(databaseUrl
+      ? {}
+      : { storeStateStrategy: "cookie" as const, storeAccountCookie: true }),
     accountLinking: {
       enabled: true,
       trustedProviders: [
